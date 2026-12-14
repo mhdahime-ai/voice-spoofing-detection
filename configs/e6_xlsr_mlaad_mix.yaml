@@ -1,0 +1,21 @@
+# E6 — E5 + MLAAD training families mixed in (RQ3, stretch)
+run_name: e6_xlsr_mlaad_mix
+out_dir: runs
+model:
+  frontend: {name: ssl, pretrained: facebook/wav2vec2-xls-r-300m, freeze: true, proj_dim: 128}
+  backend: {name: aasist_lite}
+augment: {p_rawboost: 0.5, p_codec: 0.5, codecs: [mp3_32k, mp3_128k, opus_16k, amrnb, tel8k]}
+data:
+  train_manifests: [manifests/asvspoof5.csv, manifests/mlaad.csv]
+  dev_manifest: manifests/asvspoof5.csv
+  subset: null
+  dev_subset: 0.1
+train:
+  epochs: 20
+  batch_size: 32
+  lr: 1.0e-4
+  weight_decay: 1.0e-4
+  early_stop: 4
+  seed: 1234
+  num_workers: 2
+  amp: true

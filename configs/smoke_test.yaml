@@ -1,0 +1,19 @@
+# Runs on a laptop CPU in ~1 minute with synthetic audio (scripts/make_synthetic_data.py)
+run_name: smoke_test
+out_dir: runs
+model:
+  frontend: {name: lfcc}
+  backend: {name: lcnn}
+augment: {p_rawboost: 0.5, p_codec: 0.0}
+data:
+  train_manifests: [data/synthetic/manifest.csv]
+  dev_manifest: data/synthetic/manifest.csv
+  subset: null
+train:
+  epochs: 3
+  batch_size: 16
+  lr: 1.0e-3
+  early_stop: 3
+  seed: 1234
+  num_workers: 0
+  amp: false

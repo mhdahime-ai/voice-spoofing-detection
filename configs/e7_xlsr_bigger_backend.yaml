@@ -1,0 +1,21 @@
+# E7 — model-size control for RQ3: wider back-end, NO extra data (stretch)
+run_name: e7_xlsr_bigger_backend
+out_dir: runs
+model:
+  frontend: {name: ssl, pretrained: facebook/wav2vec2-xls-r-300m, freeze: true, proj_dim: 256}
+  backend: {name: aasist_lite, channels: [64, 64, 128, 128], gat_dim: 128}
+augment: {p_rawboost: 0.5, p_codec: 0.5, codecs: [mp3_32k, mp3_128k, opus_16k, amrnb, tel8k]}
+data:
+  train_manifests: [manifests/asvspoof5.csv]
+  dev_manifest: manifests/asvspoof5.csv
+  subset: null      # one downloaded train part (flac_T_aa) is already ~20% of the training set
+  dev_subset: 0.1   # score 10% of dev each epoch (stratified) to save Colab time
+train:
+  epochs: 20
+  batch_size: 32
+  lr: 1.0e-4
+  weight_decay: 1.0e-4
+  early_stop: 4
+  seed: 1234
+  num_workers: 2
+  amp: true

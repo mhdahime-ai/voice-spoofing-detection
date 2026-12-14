@@ -1,0 +1,14 @@
+# Colab already has torch, torchaudio, transformers, numpy, scipy, pandas.
+torch>=2.2
+torchaudio>=2.2
+transformers>=4.40
+numpy>=1.26
+scipy>=1.11
+soundfile>=0.12
+pyyaml>=6.0
+gradio>=4.40
+fastapi>=0.110
+uvicorn>=0.29
+python-multipart>=0.0.9
+pytest>=8.0
+# system: ffmpeg (with libmp3lame, libopus; libopencore_amrnb for AMR)
