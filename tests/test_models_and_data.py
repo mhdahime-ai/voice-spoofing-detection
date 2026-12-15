@@ -67,3 +67,16 @@ def test_manifest_roundtrip_and_dataset(tmp_path):
     assert wav.shape == (N,) and y in (0, 1)
     sub = stratified_subset(back, 0.34)  # 3 per stratum -> 1 each
     assert len(sub) == 2 and {r["label"] for r in sub} == {0, 1}
+
+
+def test_frozen_ssl_checkpoint_is_small_and_reloads():
+    from vsd.models import load_weights, weights_to_save
+    m = build_model(CONFIGS[1])
+    sd = weights_to_save(m)
+    assert not any(k.startswith("frontend.ssl.") for k in sd)
+    m2 = build_model(CONFIGS[1])
+    m2.frontend.ssl.load_state_dict(m.frontend.ssl.state_dict())  # same "pretrained" weights
+    load_weights(m2, sd)
+    m.eval(); m2.eval()
+    x = torch.randn(1, N)
+    assert torch.allclose(m(x), m2(x), atol=1e-5)

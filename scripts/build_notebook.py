@@ -132,7 +132,7 @@ code("""
 !python scripts/prepare_manifests.py itw --root {DATA}/release_in_the_wild --out manifests/itw.csv
 """)
 
-md("## 4 · Quick check — unit tests (should say `17 passed`)")
+md("## 4 · Quick check — unit tests (should say `18 passed`)")
 code("!python -m pytest -q 2>&1 | tail -2")
 
 md("""

@@ -28,7 +28,7 @@ from torch.utils.data import DataLoader
 from vsd.calibration import LogisticCalibrator, energy_score, ood_threshold
 from vsd.data import SpoofDataset, read_manifest
 from vsd.metrics import compute_eer, full_report
-from vsd.models import SpoofDetector, build_model
+from vsd.models import SpoofDetector, build_model, load_weights
 
 
 @torch.no_grad()
@@ -76,7 +76,7 @@ def main():
     ck = torch.load(args.ckpt, map_location=device, weights_only=False)
     cfg = ck["config"]
     model = build_model(cfg["model"]).to(device)
-    model.load_state_dict(ck["model"])
+    load_weights(model, ck["model"])
     n = cfg["model"].get("num_samples", 64_600)
     out_dir = Path(args.ckpt).parent
 

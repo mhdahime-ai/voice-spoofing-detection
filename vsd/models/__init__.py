@@ -42,5 +42,26 @@ def build_model(cfg: dict) -> SpoofDetector:
     return model
 
 
+FROZEN_PREFIX = "frontend.ssl."
+
+
+def weights_to_save(model: SpoofDetector) -> dict:
+    """State dict without a frozen SSL model (it is re-downloaded from Hugging Face),
+    so an XLS-R checkpoint is a few MB instead of ~1.2 GB."""
+    sd = model.state_dict()
+    fe = model.frontend
+    if getattr(fe, "freeze", False) and hasattr(fe, "ssl"):
+        sd = {k: v for k, v in sd.items() if not k.startswith(FROZEN_PREFIX)}
+    return sd
+
+
+def load_weights(model: SpoofDetector, sd: dict) -> None:
+    """Load weights saved by weights_to_save (or a full state dict)."""
+    missing, unexpected = model.load_state_dict(sd, strict=False)
+    bad = [k for k in missing if not k.startswith(FROZEN_PREFIX)]
+    if bad or unexpected:
+        raise RuntimeError(f"Checkpoint does not match the model: missing={bad[:5]} unexpected={unexpected[:5]}")
+
+
 def count_parameters(model: nn.Module, trainable_only: bool = True) -> int:
     return sum(p.numel() for p in model.parameters() if p.requires_grad or not trainable_only)

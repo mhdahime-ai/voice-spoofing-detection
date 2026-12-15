@@ -17,7 +17,7 @@ import torchaudio.functional as AF
 from . import SAMPLE_RATE
 from .calibration import LogisticCalibrator, energy_score
 from .data import fix_length
-from .models import SpoofDetector, build_model
+from .models import SpoofDetector, build_model, load_weights
 
 
 @dataclass
@@ -39,7 +39,7 @@ class Detector:
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         ck = torch.load(ckpt_path, map_location="cpu", weights_only=False)
         self.model = build_model(ck["config"]["model"])
-        self.model.load_state_dict(ck["model"])
+        load_weights(self.model, ck["model"])
         self.model.to(self.device).eval()
         self.n = ck["config"]["model"].get("num_samples", 64_600)
         self.name = ck["config"].get("run_name", ckpt_path.parent.name)

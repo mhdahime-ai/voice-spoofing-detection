@@ -3,7 +3,11 @@
     python train.py --config configs/xlsr_aasist.yaml
     python train.py --config configs/lfcc_lcnn.yaml --set train.epochs=2 data.subset=0.2
 
-Saves to <out_dir>/<run_name>/: best.pt (lowest dev EER), config.yaml, log.csv
+Saves to <out_dir>/<run_name>/: best.pt (lowest dev EER), last.pt (for resuming), config.yaml, log.csv
+
+Resuming: run the same command again; if last.pt exists the run continues from the
+last finished epoch (set train.resume=false to start over).
+train.max_hours=9 stops cleanly before a time limit (Kaggle sessions end at 12 h).
 """
 from __future__ import annotations
 
@@ -22,7 +26,7 @@ from torch.utils.data import DataLoader, WeightedRandomSampler
 from vsd.augment import Augmenter
 from vsd.data import SpoofDataset, balanced_sampler_weights, read_manifest, stratified_subset
 from vsd.metrics import compute_eer
-from vsd.models import SpoofDetector, build_model, count_parameters
+from vsd.models import SpoofDetector, build_model, count_parameters, load_weights, weights_to_save
 
 
 def load_config(path: str, overrides: list[str]) -> dict:
@@ -103,12 +107,26 @@ def main():
     use_amp = device == "cuda" and tc.get("amp", True)
     scaler = torch.amp.GradScaler("cuda", enabled=use_amp)
 
-    best_eer, patience = float("inf"), 0
-    log_path = run_dir / "log.csv"
-    with open(log_path, "w", newline="") as f:
-        csv.writer(f).writerow(["epoch", "train_loss", "dev_eer_pct", "seconds"])
+    best_eer, patience, start_epoch = float("inf"), 0, 1
+    log_path, last_path = run_dir / "log.csv", run_dir / "last.pt"
+    if tc.get("resume", True) and last_path.exists():
+        # Continue an interrupted run (e.g. Colab disconnected) from the last finished epoch.
+        st = torch.load(last_path, map_location=device, weights_only=False)
+        load_weights(model, st["model"])
+        opt.load_state_dict(st["opt"])
+        sched.load_state_dict(st["sched"])
+        scaler.load_state_dict(st["scaler"])
+        best_eer, patience, start_epoch = st["best_eer"], st["patience"], st["epoch"] + 1
+        print(f"Resuming from epoch {st['epoch']} (best dev EER so far {100 * best_eer:.2f}%)")
+        if st.get("finished"):
+            print("This run already finished. Delete last.pt to train it again.")
+            return
+    else:
+        with open(log_path, "w", newline="") as f:
+            csv.writer(f).writerow(["epoch", "train_loss", "dev_eer_pct", "seconds"])
 
-    for epoch in range(1, tc["epochs"] + 1):
+    t_start, finished = time.time(), False
+    for epoch in range(start_epoch, tc["epochs"] + 1):
         model.train()
         t0, total, steps = time.time(), 0.0, 0
         for wav, y, _ in train_dl:
@@ -135,13 +153,26 @@ def main():
 
         if eer < best_eer:
             best_eer, patience = eer, 0
-            torch.save({"model": model.state_dict(), "config": cfg, "epoch": epoch, "dev_eer": eer},
+            torch.save({"model": weights_to_save(model), "config": cfg, "epoch": epoch, "dev_eer": eer},
                        run_dir / "best.pt")
         else:
             patience += 1
             if patience >= tc.get("early_stop", 5):
                 print("Early stopping.")
-                break
+                finished = True
+
+        if epoch == tc["epochs"]:
+            finished = True
+        torch.save({"model": weights_to_save(model), "opt": opt.state_dict(), "sched": sched.state_dict(),
+                    "scaler": scaler.state_dict(), "epoch": epoch, "best_eer": best_eer,
+                    "patience": patience, "finished": finished}, last_path)
+        if finished:
+            break
+        hours = (time.time() - t_start) / 3600
+        if tc.get("max_hours") and hours + secs / 3600 > tc["max_hours"]:
+            print(f"Pausing after {hours:.2f} h (time budget {tc['max_hours']} h). "
+                  "Best model is saved; run the same command again to continue.")
+            break
 
     print(f"Best dev EER {100 * best_eer:.2f}% -> {run_dir / 'best.pt'}")
 
